@@ -5,7 +5,7 @@
     "destroyedAlso": "Reparier|reparieren",
     "destroyedByLabel": "^Zerst.rer",
     "disconnected": "Verbindung getrennt|Verbindung wurde unterbrochen|nicht mehr mit dem DarkOrbit",
-    "botCheck": ["verh\\S{1,4}tst\\s+D", "Dich\\s+verd", "nicht\\s+b\\S{1,2}se\\s+b", "(rote|schwarze)n?\\s+Box", "Box\\S*\\s+samm", "Sekunden\\s+wart", "Freigabe\\s+ert", "Ruhe\\s+weiterm"],
-    "stationDestroyed": "(?m)^(?<attacker>[^\\n]+?)\\s+hat\\s+die\\s+Kampfstation\\s+(?<station>[^\\n]{2,30}?)\\s+von\\s+(?<owner>[\\s\\S]{1,50}?)\\s+auf\\s+der\\s+Karte\\s+(?<map>\\d-\\w+)[\\s\\S]{0,12}?zerst"
+    "botCheck": ["v[ec]rh\\S{1,4}tst\\s+D", "Dich\\s+v[ec]rd", "nicht\\s+b\\S{1,2}s[ec]\\s+b", "(rot[ec]|schwarz[ec])n?\\s+Box", "Box\\S*\\s+samm", "S[ec]kund[ec]n\\s+wart", "Fr[ec]igab[ec]\\s+[ec]rt", "Ruh[ec]\\s+w[ec]it[ec]rm"],
+    "stationDestroyed": "(?m)^(?<attacker>[^\\n]+?)\\s+hat\\s+di[ec]\\s+Kampfstation\\s+(?<station>[^\\n]{2,30}?)\\s+von\\s+(?<owner>[\\s\\S]{1,50}?)\\s+auf\\s+d[ec]r\\s+Kart[ec]\\s+(?<map>\\d-\\w+)[\\s\\S]{0,12}?z[ec]rst"
   }
 }

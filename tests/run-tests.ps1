@@ -261,6 +261,23 @@ if ('reader' -in $Only) {
     $r = Read-Picture $shot; $shot.Dispose()
     Assert-Equal 'message at the top' 'False Gemini|2-4|Red Comets|Alpha Wolves' "$($r.Log) $(Get-Text $r)"
 
+    # in the font of the messages at the top, "e" is often read as "c"
+    $line = "Alpha Wolves hat die Kampfstation Gemini von Red Comets auf der Karte 2-4 EIC $lost"
+    foreach ($text in $line, ($line -creplace 'e', 'c'), ($line -creplace 'Karte ', "Kartc`n")) {
+        $m = [regex]::Match($text, $texts.stationDestroyed)
+        Assert-Equal "station message '$text'" 'True 2-4' "$($m.Success) $($m.Groups['map'].Value)"
+    }
+    $a = [char]0xE4; $o = [char]0xF6
+    foreach ($text in "Du verh${a}ltst Dich verd${a}chtig, Pilot! Beweise, dass Du nicht b${o}se bist, indem Du 3 rote Box(en) sammelst und 5 Sekunden wartest, bis wir Dir Freigabe erteilen.",
+        "Du verh${a}ltst Dich verd${a}chtig, Pilot! Beweise, dass Du nicht b${o}se bist, indem Du alle schwarzen Boxen sammelst, damit wir Dich in Ruhe weitermachen lassen!") {
+        foreach ($read in $text, ($text -creplace 'e', 'c')) { Assert-Equal "bot check '$read'" 6 ([Math]::Min(6, @($texts.botCheck | Where-Object { $read -match $_ }).Count)) }
+    }
+    foreach ($text in 'Du hast 128 Uridium erhalten.', $between, 'Der Kampf geht weiter.', 'Einsammeln abgebrochen. Laderaum voll!') { Assert-Equal "no bot check '$text'" $false (Test-BotCheck $text) }
+    # every message at the top is visible for more than 3 seconds, so it has to be looked for in every picture while the log is closed
+    $shot = New-TextShot @($line) $false; $g = [Drawing.Graphics]::FromImage($shot); $p = [Drawing.Image]::FromFile("$PSScriptRoot\pictures\ship-full.png"); $g.DrawImage($p, [Drawing.Rectangle]::new(300, 300, $p.Width, $p.Height)); $p.Dispose(); $g.Dispose()
+    $r = Read-Picture $shot (Get-Date) $false $false $false 0; $shot.Dispose()
+    Assert-Equal 'message at the top in every picture' 1 @($r.StationMessages).Count
+
     # the bot check, wherever it is and even if it hides all windows. Wording from the game, place and colour are not known
     $a = [char]0xE4; $o = [char]0xF6
     $check = "Du verh${a}ltst Dich verd${a}chtig, Pilot!", "Beweise, dass Du nicht b${o}se bist, indem Du 3 rote Box(en) sammelst", 'und 5 Sekunden wartest, bis wir Dir Freigabe erteilen.'
