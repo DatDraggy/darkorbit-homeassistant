@@ -6,6 +6,39 @@ It only looks at the picture of the window. It sends no input to the game and do
 
 > Unofficial project, not affiliated with or endorsed by Bigpoint. Whether you may use it alongside the game is governed by the game's terms; use it at your own risk.
 
+## Requirements
+
+- Windows 10 or 11 (uses the built-in Windows PowerShell 5.1 and Windows text recognition, nothing to install)
+- The DarkOrbit desktop client in **German**, with the German language pack in Windows. For other languages see [below](#other-game-languages).
+- The windows *User*, *Schiff* (ship) and *Minimap* open in the game, see [Window detection](#window-detection)
+- Home Assistant 2024.11 or newer with the [MQTT integration](https://www.home-assistant.io/integrations/mqtt/) and a broker such as the Mosquitto app
+
+Developed with a game window of 1920x1057 pixels. Other sizes and a scaled interface were only tested with composed pictures.
+
+## Installation
+
+1. Download or clone this repository to a permanent folder.
+2. Create a user for the program in Home Assistant (Settings > People > Users). The Mosquitto app accepts Home Assistant users.
+3. Open PowerShell in the folder, enter the broker and test the connection:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\darkorbit-ha.ps1 -Setup
+   ```
+
+4. Check what is read while the game is running. Nothing is sent:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\darkorbit-ha.ps1 -Once
+   ```
+
+5. Start it in the background, now and at every logon:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\autostart.ps1
+   ```
+
+The device then appears in Home Assistant under Settings > Devices & services > MQTT.
+
 ## Entities
 
 All entities belong to one device, "DarkOrbit".
@@ -56,39 +89,6 @@ It asks for each unknown slot and saves the names in `ammo.json`. The running pr
 The status comes from the colour of the station's symbol on the minimap: grey is `free`, red is `enemy`, green or blue is `friendly`, anything else `other`. Only grey and red have been seen in the game so far; if your own clan's station shows up differently, please open an issue. The symbol has to be in the visible part of the minimap, so zooming in can hide it.
 
 Destroyed stations are taken from the game's messages, on any map. They are read from the *Log* window if it is open, otherwise from the messages at the top of the picture. Messages that were already in the log when the program started are ignored, because their time is unknown. The names are recognised text and can contain small errors.
-
-## Requirements
-
-- Windows 10 or 11 (uses the built-in Windows PowerShell 5.1 and Windows text recognition, nothing to install)
-- The DarkOrbit desktop client in **German**, with the German language pack in Windows. For other languages see [below](#other-game-languages).
-- The windows *User*, *Schiff* (ship) and *Minimap* open in the game, see [Window detection](#window-detection)
-- Home Assistant 2024.11 or newer with the [MQTT integration](https://www.home-assistant.io/integrations/mqtt/) and a broker such as the Mosquitto app
-
-Developed with a game window of 1920x1057 pixels. Other sizes and a scaled interface were only tested with composed pictures.
-
-## Installation
-
-1. Download or clone this repository to a permanent folder.
-2. Create a user for the program in Home Assistant (Settings > People > Users). The Mosquitto app accepts Home Assistant users.
-3. Open PowerShell in the folder, enter the broker and test the connection:
-
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\darkorbit-ha.ps1 -Setup
-   ```
-
-4. Check what is read while the game is running. Nothing is sent:
-
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\darkorbit-ha.ps1 -Once
-   ```
-
-5. Start it in the background, now and at every logon:
-
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\autostart.ps1
-   ```
-
-The device then appears in Home Assistant under Settings > Devices & services > MQTT.
 
 ## Window detection
 
