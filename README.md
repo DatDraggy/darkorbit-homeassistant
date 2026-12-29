@@ -9,7 +9,8 @@ It only looks at the picture of the window. It sends no input to the game and do
 ## Requirements
 
 - Windows 10 or 11 (uses the built-in Windows PowerShell 5.1 and Windows text recognition, nothing to install)
-- The DarkOrbit desktop client in **German**, with the German language pack in Windows. For other languages see [below](#other-game-languages).
+- The DarkOrbit **Unity** client. Only this one has been tested; whether it works with the Flash client is unknown.
+- The game in **German**, with the German language pack in Windows. For other languages see [below](#other-game-languages).
 - The windows *User*, *Schiff* (ship) and *Minimap* open in the game, see [Window detection](#window-detection)
 - Home Assistant 2024.11 or newer with the [MQTT integration](https://www.home-assistant.io/integrations/mqtt/) and a broker such as the Mosquitto app
 
