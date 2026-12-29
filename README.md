@@ -11,7 +11,9 @@ It only looks at the picture of the window. It sends no input to the game and do
 - Windows 10 or 11 (uses the built-in Windows PowerShell 5.1 and Windows text recognition, nothing to install)
 - The DarkOrbit **Unity** client. Only this one has been tested; whether it works with the Flash client is unknown.
 - The game in **German**, with the German language pack in Windows. For other languages see [below](#other-game-languages).
-- The windows *User*, *Schiff* (ship) and *Minimap* open in the game, *Log* and the hotbar are optional, see [Window detection](#window-detection)
+- The windows *User*, *Schiff* (ship) and *Minimap* open in the game, see [Window detection](#window-detection)
+- Optional: the *Log* window, for destroyed clan stations and bot checks. Without it, the program reads the messages at the top of the screen instead. They disappear after a few seconds, so it misses some of them; keep the log open if you need these two reliably.
+- Optional: the hotbar, for ammo counts. Any arrangement works, see [Ammo in the hotbar](#ammo-in-the-hotbar)
 - Home Assistant 2024.11 or newer with the [MQTT integration](https://www.home-assistant.io/integrations/mqtt/) and a broker such as the Mosquitto app
 
 ![The game windows the program reads: User, Schiff and Minimap are needed, Log and the hotbar are optional](docs/windows.png)
@@ -42,7 +44,15 @@ You do this once. Afterwards the program starts by itself whenever you log on to
 
    It takes one picture of the game window, shows the recognised values in PowerShell and ends. Nothing is sent to Home Assistant.
 
-5. Turn on the automatic start:
+5. Optional: give names to the ammo in your hotbar. Common items are recognised by their icon, wherever they are. For each other item with a count, this command asks you for a name:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\darkorbit-ha.ps1 -NameAmmo
+   ```
+
+   The game must be running with the hotbar visible. Items without a name still work, but are called "Hotbar 1-5" (bar and place). You can do this at any time, also when you get new ammo.
+
+6. Turn on the automatic start:
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\autostart.ps1
@@ -105,7 +115,7 @@ It asks for each unknown slot and saves the names in `ammo.json`. The running pr
 
 The status comes from the colour of the station's symbol on the minimap: grey is `free`, red is `enemy`, green or blue is `friendly`, anything else `other`. Only grey and red have been seen in the game so far; if your own clan's station shows up differently, please open an issue. The symbol has to be in the visible part of the minimap, so zooming in can hide it.
 
-Destroyed stations are taken from the game's messages, on any map. They are read from the *Log* window if it is open, otherwise from the messages at the top of the picture. Messages that were already in the log when the program started are ignored, because their time is unknown. The names are recognised text and can contain small errors.
+Destroyed stations are taken from the game's messages, on any map. They are read from the *Log* window if it is open, otherwise from the messages at the top of the picture. Those are visible for less than 4 seconds and checked about every 6 seconds, so some are missed while the log is closed. Messages that were already in the log when the program started are ignored, because their time is unknown. The names are recognised text and can contain small errors.
 
 ## Window detection
 
