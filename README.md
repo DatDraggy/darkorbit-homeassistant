@@ -11,8 +11,12 @@ It only looks at the picture of the window. It sends no input to the game and do
 - Windows 10 or 11 (uses the built-in Windows PowerShell 5.1 and Windows text recognition, nothing to install)
 - The DarkOrbit **Unity** client. Only this one has been tested; whether it works with the Flash client is unknown.
 - The game in **German**, with the German language pack in Windows. For other languages see [below](#other-game-languages).
-- The windows *User*, *Schiff* (ship) and *Minimap* open in the game, see [Window detection](#window-detection)
+- The windows *User*, *Schiff* (ship) and *Minimap* open in the game, *Log* and the hotbar are optional, see [Window detection](#window-detection)
 - Home Assistant 2024.11 or newer with the [MQTT integration](https://www.home-assistant.io/integrations/mqtt/) and a broker such as the Mosquitto app
+
+![The game windows the program reads: User, Schiff and Minimap are needed, Log and the hotbar are optional](docs/windows.png)
+
+The small icons are the buttons at the top left of the game that open each window. The windows can be anywhere on the screen. The values in the picture are examples.
 
 Developed with a game window of 1920x1057 pixels. Other sizes and a scaled interface were only tested with composed pictures.
 
@@ -182,4 +186,4 @@ The MQTT part starts a small local broker and needs Python 3.8 or newer; it is s
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The pictures in `tests/pictures` are small excerpts of the game's interface and belong to Bigpoint.
+MIT, see [LICENSE](LICENSE). The pictures in `docs` and `tests/pictures` are small excerpts of the game's interface and belong to Bigpoint.
