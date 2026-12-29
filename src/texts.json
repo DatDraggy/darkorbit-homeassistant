@@ -1,0 +1,11 @@
+{
+  "de": {
+    "ocr": "de-DE",
+    "destroyed": "wurdest zerst",
+    "destroyedAlso": "Reparier|reparieren",
+    "destroyedByLabel": "^Zerst.rer",
+    "disconnected": "Verbindung getrennt|Verbindung wurde unterbrochen|nicht mehr mit dem DarkOrbit",
+    "botCheck": ["verh\\S{1,4}tst\\s+D", "Dich\\s+verd", "nicht\\s+b\\S{1,2}se\\s+b", "(rote|schwarze)n?\\s+Box", "Box\\S*\\s+samm", "Sekunden\\s+wart", "Freigabe\\s+ert", "Ruhe\\s+weiterm"],
+    "stationDestroyed": "(?m)^(?<attacker>[^\\n]+?)\\s+hat\\s+die\\s+Kampfstation\\s+(?<station>[^\\n]{2,30}?)\\s+von\\s+(?<owner>[\\s\\S]{1,50}?)\\s+auf\\s+der\\s+Karte\\s+(?<map>\\d-\\w+)[\\s\\S]{0,12}?zerst"
+  }
+}
