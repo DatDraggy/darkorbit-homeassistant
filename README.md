@@ -18,27 +18,39 @@ Developed with a game window of 1920x1057 pixels. Other sizes and a scaled inter
 
 ## Installation
 
-1. Download or clone this repository to a permanent folder.
+You do this once. Afterwards the program starts by itself whenever you log on to Windows, waits for the game and reports to Home Assistant. No administrator rights are needed.
+
+1. Download or clone this repository to a permanent folder. The program runs from there, so do not delete the folder afterwards.
 2. Create a user for the program in Home Assistant (Settings > People > Users). The Mosquitto app accepts Home Assistant users.
-3. Open PowerShell in the folder, enter the broker and test the connection:
+3. Open PowerShell in the folder and connect the program to your broker:
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\darkorbit-ha.ps1 -Setup
    ```
 
-4. Check what is read while the game is running. Nothing is sent:
+   It asks for the address and port of the broker, whether to use TLS, and the user and password from step 2. Then it tests the connection and saves your answers in `config.json`, with the password encrypted. If the connection fails, nothing is saved.
+
+4. Optional: start the game and check what the program can read:
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\darkorbit-ha.ps1 -Once
    ```
 
-5. Start it in the background, now and at every logon:
+   It takes one picture of the game window, shows the recognised values in PowerShell and ends. Nothing is sent to Home Assistant.
+
+5. Turn on the automatic start:
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\autostart.ps1
    ```
 
+   It creates a Windows task named "DarkOrbit Home Assistant" that runs the program hidden in the background at every logon, and starts it right away. You can close PowerShell now.
+
 The device then appears in Home Assistant under Settings > Devices & services > MQTT.
+
+You only need these commands again in a few cases: `-Setup` if your broker or its password changes, and `autostart.ps1` after that, after an update or after moving the folder. To undo everything, see [Uninstall](#uninstall).
+
+`-ExecutionPolicy Bypass` lets Windows run the downloaded script. It applies only to that one command and does not change any setting on your PC.
 
 ## Entities
 
