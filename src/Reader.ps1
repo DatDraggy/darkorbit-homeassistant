@@ -93,9 +93,12 @@ function Read-Station($Window) {
     if ($rgb -lt 0) { return 'none' }
     $r = $rgb -shr 16; $g = $rgb -shr 8 -band 255; $b = $rgb -band 255
     $max = [Math]::Max($r, [Math]::Max($g, $b))
-    if ($max - [Math]::Min($r, [Math]::Min($g, $b)) -lt 0.25 * $max) { 'free' }          # grey
+    $min = [Math]::Min($r, [Math]::Min($g, $b))
+    # white with light amber dots, which tint the average a little. The grey of a free station is much darker (103 of 255)
+    if ($max -ge 170 -and $min -ge 0.55 * $max) { 'friendly' }
+    elseif ($max - $min -lt 0.25 * $max) { 'free' }                                      # grey
     elseif ($r -eq $max) { if ($g -lt 0.5 * $r) { 'enemy' } else { 'other' } }            # red, otherwise orange or yellow
-    else { 'friendly' }                                                                  # green or blue
+    else { 'friendly' }                                                                  # green or blue, not seen in the game so far
 }
 
 # Omega, the autopilot, writes "Auto-Operating" below the ship in one exact colour. Nothing else that big has it.

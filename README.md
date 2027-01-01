@@ -113,7 +113,7 @@ It asks for each unknown slot and saves the names in `ammo.json`. The running pr
 
 ### Clan stations
 
-The status comes from the colour of the station's symbol on the minimap: grey is `free`, red is `enemy`, green or blue is `friendly`, anything else `other`. Only grey and red have been seen in the game so far; if your own clan's station shows up differently, please open an issue. The symbol has to be in the visible part of the minimap, so zooming in can hide it.
+The status comes from the colour of the station's symbol on the minimap: dark grey is `free`, red is `enemy`, white with light amber dots is `friendly` (as are green and blue, which have not been seen in the game so far), anything else `other`. The symbol has to be in the visible part of the minimap, so zooming in can hide it.
 
 Destroyed stations are taken from the game's messages, on any map. They are read from the *Log* window if it is open, otherwise from the messages at the top of the picture. Those are visible for a little more than 3 seconds and checked in every picture, every 2 seconds, while the log is closed. Messages that were already in the log when the program started are ignored, because their time is unknown. The names are recognised text and can contain small errors.
 

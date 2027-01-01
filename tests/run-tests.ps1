@@ -198,20 +198,27 @@ if ('reader' -in $Only) {
     $r = Read-Shot @(@('ship-full.png', 300, 100), @('minimap.png', 900, 300))
     Assert-Equal 'minimap' '2-8 172/48 100' "$($r.Map) $($r.X)/$($r.Y) $($r.Hp)"
 
-    foreach ($kind in 'free', 'enemy') {
+    foreach ($kind in 'free', 'enemy', 'friendly') {
         $r = Read-Shot @(, @("minimap-station-$kind.png", 211, 407))
         Assert-Equal "$kind station" $kind $r.Station
     }
     $shot = New-Shot @(, @('minimap-station-free.png', 211, 407)); $g = [Drawing.Graphics]::FromImage($shot); $g.FillRectangle([Drawing.Brushes]::Black, 398, 570, 28, 28); $g.Dispose()
     $r = Read-Picture $shot; $shot.Dispose()
     Assert-Equal 'map without a station' 'none' $r.Station
-    $shot = New-Shot @(, @('minimap-station-enemy.png', 211, 407)); $colours = [ordered]@{ Lime = 'friendly'; DeepSkyBlue = 'friendly'; Gold = 'other' }
+    $shot = New-Shot @(, @('minimap-station-enemy.png', 211, 407)); $colours = [ordered]@{ White = 'friendly'; Lime = 'friendly'; DeepSkyBlue = 'friendly'; Gold = 'other'; DimGray = 'free' }
     foreach ($name in $colours.Keys) {
-        # these colours have not been seen in the game yet, so the red symbol is repainted
+        # there are no pictures of these from the game, so the red symbol is repainted. A friendly one is white with light amber dots
         $c = [Drawing.Color]::FromName($name); $painted = New-Object Drawing.Bitmap $shot
         for ($y = 558; $y -lt 586; $y++) { for ($x = 432; $x -lt 460; $x++) { $p = $painted.GetPixel($x, $y); $painted.SetPixel($x, $y, [Drawing.Color]::FromArgb($c.R * $p.R / 255, $c.G * $p.R / 255, $c.B * $p.R / 255)) } }
-        $r = Read-Picture $painted; $painted.Dispose()
+        $r = Read-Picture $painted
         Assert-Equal "$name station" $colours[$name] $r.Station
+        if ($name -eq 'White') {
+            $n = 0
+            for ($y = 558; $y -lt 586; $y++) { for ($x = 432; $x -lt 460; $x++) { if ($painted.GetPixel($x, $y).R -gt 200 -and $n++ % 4 -eq 0) { $painted.SetPixel($x, $y, [Drawing.Color]::FromArgb(255, 200, 90)) } } }
+            $r = Read-Picture $painted
+            Assert-Equal 'white station with amber dots' 'friendly' $r.Station
+        }
+        $painted.Dispose()
     }
     $shot.Dispose()
 
