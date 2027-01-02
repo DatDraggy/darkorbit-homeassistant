@@ -76,14 +76,24 @@ function Read-Number([Drawing.Bitmap]$Shot, [int]$X, [int]$Y, [int]$Width) {
     }
 }
 
+# Galaxy Gates have a Greek letter as their name, which is read as a similar Latin one
+function Get-MapName([string]$Text) {
+    if ($Text -cnotmatch '^GG\s+(\S{1,3})$') { return $Text }
+    $letter = $Matches[1]
+    $code = switch ([int]$letter[0]) { 0x61 { 0x3B1 } 0xDF { 0x3B2 } 0x42 { 0x3B2 } 0x79 { 0x3B3 } 0x59 { 0x3B3 } }       # a, sharp s, B, y, Y
+    if ($letter.Length -eq 1 -and $code) { $letter = [string][char]$code }
+    "GG $letter"
+}
+
 function Read-Minimap([Drawing.Bitmap]$Shot, $Window, $Values) {
     # from the original picture, small text suffers when the crop is resized
     $s = $Window.Scale
     $area = New-Area ($Window.Bounds.X + 16 * $s) ($Window.Bounds.Y + 28 * $s) ([Math]::Min(300 * $s, $Window.Bounds.Width - 20 * $s)) (22 * $s)
     # at the larger size the slash is easily read as 1, at the smaller one the map name goes wrong more often
-    foreach ($scale in @(3, 2 | ForEach-Object { [Math]::Max(1, [int][Math]::Round($_ / $s)) } | Select-Object -Unique)) {
+    foreach ($scale in @(3, 2, 4 | ForEach-Object { [Math]::Max(1, [int][Math]::Round($_ / $s)) } | Select-Object -Unique)) {
         $text = (Invoke-Ocr ([DoScreen]::Cut($Shot, $area, $scale))).Text
-        if ($text -match '^\W*(?<map>[A-Z0-9][A-Za-z0-9 -]{1,18}?) (?<x>\d{1,3})/(?<y>\d{1,3})\b') { $Values.Map = $Matches.map; $Values.X = [int]$Matches.x; $Values.Y = [int]$Matches.y; return }
+        if ($text -match '^\W*(?<map>GG \S{1,3}|[A-Z0-9][A-Za-z0-9 -]{1,18}?) (?<x>\d{1,3})/(?<y>\d{1,3})\b') { $Values.Map = Get-MapName $Matches.map; $Values.X = [int]$Matches.x; $Values.Y = [int]$Matches.y; return }
+        if ($text -match '^\W*(?<map>GG \S{1,3}) \d') { $Values.Map = Get-MapName $Matches.map }         # the name counts even without coordinates
     }
 }
 
@@ -109,15 +119,29 @@ function Read-Omega([Drawing.Bitmap]$Shot, $Windows) {
     'inactive'
 }
 
+# Text recognition splits rows with unusual clan names into several lines, so the words are put together again by their position
+function Get-Rows($Result) {
+    $rows = New-Object Collections.ArrayList
+    # not line by line: Windows PowerShell does not always unpack $line.Words
+    $words = @(foreach ($word in $Result.Lines.Words) { $r = $word.BoundingRect; if ($r) { [pscustomobject]@{ Text = $word.Text; X = $r.X; Middle = $r.Y + $r.Height / 2 } } })
+    if (-not $words) { return $Result.Lines | ForEach-Object Text }
+    foreach ($word in $words | Sort-Object Middle) {
+        if (-not $rows.Count -or $word.Middle - $rows[$rows.Count - 1][0].Middle -ge 16) { [void]$rows.Add((New-Object Collections.ArrayList)) }
+        [void]$rows[$rows.Count - 1].Add($word)
+    }
+    foreach ($row in $rows) { ($row | Sort-Object X | ForEach-Object Text) -join ' ' }
+}
+
 # Destroyed clan stations announced in the log window, or at the top of the picture if the log is not open. Oldest first.
 function Read-StationMessages([Drawing.Bitmap]$Shot, $Log) {
     if ($Log) {
         $s = $Log.Scale; $b = $Log.Bounds
         $image = [DoScreen]::Cut($Shot, (New-Area ($b.X + 3 * $s) ($b.Y + 27 * $s) ($b.Width - 28 * $s) ($b.Height - 33 * $s)), [Math]::Max(1, [int][Math]::Round(2 / $s)))
     } else { $image = [DoScreen]::WhiteText($Shot, (New-Area ([int]($Shot.Width / 2) - 330) 0 660 160), 2) }
-    $script:messageText = $text = @((Invoke-Ocr $image).Lines | ForEach-Object Text) -join "`n"
+    $result = Invoke-Ocr $image
+    $script:messageText = $text = @(if ($Log) { Get-Rows $result } else { $result.Lines | ForEach-Object Text }) -join "`n"
     $found = @(foreach ($m in [regex]::Matches($text, $texts.stationDestroyed)) {
-        [pscustomobject]@{ Station = $m.Groups['station'].Value; Map = $m.Groups['map'].Value; Owner = $m.Groups['owner'].Value -replace '\s+', ' '; Attacker = $m.Groups['attacker'].Value }
+        [pscustomobject]@{ Station = $m.Groups['station'].Value; Map = $m.Groups['map'].Value -replace '\s'; Owner = $m.Groups['owner'].Value -replace '\s+', ' '; Attacker = $(if ($m.Groups['attacker'].Success) { $m.Groups['attacker'].Value }) }
     })
     if (-not $Log) { [array]::Reverse($found) }
     $found

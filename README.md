@@ -118,7 +118,7 @@ It asks for each unknown slot and saves the names in `ammo.json`. The running pr
 
 The status comes from the colour of the station's symbol on the minimap: dark grey is `free`, red is `enemy`, white with light amber dots is `friendly` (as are green and blue, which have not been seen in the game so far), anything else `other`. The symbol has to be in the visible part of the minimap, so zooming in can hide it.
 
-Destroyed stations are taken from the game's messages, on any map. They are read from the *Log* window if it is open, otherwise from the messages at the top of the picture. Those are visible for a little more than 3 seconds and checked in every picture, every 2 seconds, while the log is closed. Messages that were already in the log when the program started are ignored, because their time is unknown. The names are recognised text and can contain small errors.
+Destroyed stations are taken from the game's messages, on any map. They are read from the *Log* window if it is open, otherwise from the messages at the top of the picture. Those are visible for a little more than 3 seconds and checked in every picture, every 2 seconds, while the log is closed. Messages that were already in the log when the program started are ignored, because their time is unknown. The names are recognised text and can contain errors, especially clan names with special characters. If the attacker cannot be read at all, it is empty.
 
 ### Galaxy Gates
 
@@ -126,7 +126,8 @@ The gate and its wave come from the game's messages ("Map Alpha — Welle 8", "K
 
 - After a death the wave is kept until you are back in the same gate.
 - If the program starts in the middle of a wave whose message is no longer visible, the status is `active` and the wave unknown until the next one.
-- Only Alpha has been tested in the game. Other gates should work if their messages have the same form.
+- Alpha has been followed through to its end in the game, Gamma for several waves. For Beta, only the map name has been tested there. Other gates should work if their messages have the same form.
+- The map is shown as in the game, e.g. `GG α`. Letters of gates not seen so far may appear as a similar Latin letter.
 
 ## Window detection
 

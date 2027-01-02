@@ -6,7 +6,7 @@
     "destroyedByLabel": "^Zerst.rer",
     "disconnected": "Verbindung getrennt|Verbindung wurde unterbrochen|nicht mehr mit dem DarkOrbit",
     "botCheck": ["v[ec]rh\\S{1,4}tst\\s+D", "Dich\\s+v[ec]rd", "nicht\\s+b\\S{1,2}s[ec]\\s+b", "(rot[ec]|schwarz[ec])n?\\s+Box", "Box\\S*\\s+samm", "S[ec]kund[ec]n\\s+wart", "Fr[ec]igab[ec]\\s+[ec]rt", "Ruh[ec]\\s+w[ec]it[ec]rm"],
-    "stationDestroyed": "(?m)^(?<attacker>[^\\n]+?)\\s+hat\\s+di[ec]\\s+Kampfstation\\s+(?<station>[^\\n]{2,30}?)\\s+von\\s+(?<owner>[\\s\\S]{1,50}?)\\s+auf\\s+d[ec]r\\s+Kart[ec]\\s+(?<map>\\d-\\w+)[\\s\\S]{0,12}?z[ec]rst",
+    "stationDestroyed": "(?m)^(?:(?<attacker>[^\\n]+?)[^\\S\\n]+)?hat\\s+di[ec]\\s+Kampfstation\\s+(?<station>[^\\n]{2,30}?)\\s+von\\s+(?<owner>[\\s\\S]{1,50}?)\\s+auf\\s+d[ec]r\\s+Kart[ec]\\s+(?<map>\\d-\\s?\\w+)[\\s\\S]{0,12}?z[ec]rst",
     "gateWave": "Map\\s+(?<gate>[^\\n]{2,20}?)(\\s+\\W{1,2})?\\s+W[ec]ll[ec]\\s+(?<wave>\\d{1,3})\\b",
     "gateCleared": "Kart[ec]\\s+n[ec]utralisi[ec]rt",
     "gateCompleted": "Galaxy\\s+Gat[ec]\\s+(?<gate>[^\\n]{2,20}?)\\s+g[ec]schafft"

@@ -76,8 +76,8 @@ function Update-StationMessages($State, $Picture, [datetime]$Now) {
 # Past = waves already announced in this run: their lines stay in the log and must not turn the wave back.
 function Update-Gate($State, $Picture, [datetime]$Now) {
     $v = $State.Values; $run = $State.Gate
-    if (-not $v.map) { return }
-    if ($v.map -match '^\d-\w') {
+    $map = if ($v.map) { $v.map } else { $Picture.Map }          # may stay unknown, then only the messages count
+    if ($map -match '^\d-\w') {
         if ($run) { $run.Left = $true }
         $v.gate_status = 'none'; $v.gate = $v.gate_wave = $null
         return
@@ -88,7 +88,7 @@ function Update-Gate($State, $Picture, [datetime]$Now) {
         if ($m.After -eq 'cleared') { $State.GateClearedAt = $Now }
         $known = [bool]$run
         $current = $run -and $run.Name -eq $m.Gate -and $run.Wave -eq $m.Wave
-        if ($current -and -not $run.Left) { $run.Map = $v.map }          # the name of the map can follow a little later
+        if ($current -and $map -and -not $run.Left) { $run.Map = $map }          # the name of the map can follow a little later
         if ($m.Wave -and -not $current) {
             $same = $run -and $run.Name -eq $m.Gate
             if (-not ($same -and -not $run.Left -and $m.Wave -in $run.Past)) {
@@ -96,10 +96,14 @@ function Update-Gate($State, $Picture, [datetime]$Now) {
                 $key = "$($m.Gate) $($m.Wave)"
                 if (-not $run -or ($same -and $m.Wave -gt $run.Wave -and $m.Wave -le $run.Wave + 2) -or $State.Candidate['gate'] -eq $key) {
                     $past = if ($same -and -not $run.Left) { @($run.Past) + $m.Wave } else { @($m.Wave) }
-                    $run = $State.Gate = @{ Name = $m.Gate; Wave = $m.Wave; Status = 'active'; Map = $v.map; Left = $false; Past = $past }
+                    $run = $State.Gate = @{ Name = $m.Gate; Wave = $m.Wave; Status = 'active'; Map = $map; Left = $false; Past = $past }
                     $State.Candidate.Remove('gate'); $current = $true
                 } else { $State.Candidate['gate'] = $key }
             }
+        }
+        # the end of a gate whose waves were not seen, for example because the program has just started
+        if ($m.After -eq 'completed' -and -not $m.Wave -and (-not $run -or ($run.Name -ne $m.Gate -and ($run.Left -or $run.Status -eq 'completed')))) {
+            $run = $State.Gate = @{ Name = $m.Gate; Wave = $null; Status = 'active'; Map = $map; Left = $false; Past = @() }
         }
         if ($run -and $run.Status -ne 'completed') {
             if ($m.After -eq 'cleared' -and ($current -or (-not $m.Wave -and -not $recent))) { $run.Status = 'cleared' }
@@ -109,8 +113,9 @@ function Update-Gate($State, $Picture, [datetime]$Now) {
             }
         }
     }
-    if ($run -and $run.Map -eq $v.map -and -not ($run.Left -and $run.Status -eq 'completed')) { $v.gate_status = $run.Status; $v.gate = $run.Name; $v.gate_wave = $run.Wave }
-    else { $v.gate_status = if ($v.map -match '^GG\b') { 'active' } else { 'none' }; $v.gate = $v.gate_wave = $null }        # wave not known yet
+    $here = if ($run.Left) { $run.Status -ne 'completed' -and $map -and $run.Map -eq $map } else { $run -and (-not $map -or $run.Map -eq $map -or $map -match '^GG\b') }
+    if ($here) { $v.gate_status = $run.Status; $v.gate = $run.Name; $v.gate_wave = $run.Wave }
+    else { $v.gate_status = if ($map -match '^GG\b') { 'active' } elseif ($map) { 'none' }; $v.gate = $v.gate_wave = $null }        # wave not known yet
 }
 
 # ammo = last known count of every item, hotbar = what is visible now, in the order of the slots
@@ -184,7 +189,7 @@ function Update-State($State, $Picture, [datetime]$Now) {
         $before = $v.map
         Set-Checked $State 'map' $Picture.Map ($v.map -eq $Picture.Map)
         if ($v.map -ne $before) { $v.clan_station = $null; $State.NoStation = 0; $State.Candidate.Remove('clan_station') }
-        if ($v.map -eq $Picture.Map) { $v.position = "$($Picture.X)/$($Picture.Y)" }
+        if ($v.map -eq $Picture.Map) { $v.position = if ($null -ne $Picture.X) { "$($Picture.X)/$($Picture.Y)" } }
     }
     if ($Picture.Station) {
         $State.Seen.station = $Now

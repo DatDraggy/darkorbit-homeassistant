@@ -168,6 +168,17 @@ if ('state' -in $Only) {
     Gate 'Alpha' 2; Gate 'Alpha' 2 $null 2 '2-1'; Gate 'Alpha' 2 'completed' 2
     Assert-Equal 'completed after a death in the last wave' 'completed Alpha 2 2' "$(Get-Gate) $($v.last_gate_completed.waves)"
     Step $nothing 15; Assert-Equal 'loading' '' (Get-Gate)
+    $s = New-State; $v = $s.Values; Gate $null $null $null 2; Gate 'Alpha' 1; Gate 'Alpha' 1 'completed'; Gate $null $null $null 2 '2-1'
+    Gate 'Alpha' $null 'completed' 2 'GG b'; Assert-Equal 'next gate, end of the last one still in the log' 'active Alpha' "$(Get-Gate) $($v.last_gate_completed.gate)"
+    Gate 'Beta' $null 'completed' 2 'GG b'; Assert-Equal 'end of a gate without its waves' 'completed Beta Beta' "$(Get-Gate) $($v.last_gate_completed.gate)"
+    $s = New-State; $v = $s.Values; Gate 'Beta' 3 $null 2 '2-1'; Gate $null $null $null 20 $null
+    Assert-Equal 'map not readable, no messages' '' (Get-Gate)
+    Gate 'Beta' 1 $null 2 $null; Gate 'Beta' 2 $null 20 $null
+    Assert-Equal 'map not readable, waves from the messages' 'active Beta 2' (Get-Gate)
+    Gate 'Beta' 2 'cleared' 1 'GG x'; Gate 'Beta' 2 'cleared' 3 'GG z'
+    Assert-Equal 'name of the map unsteady' 'cleared Beta 2' (Get-Gate)
+    Gate 'Beta' 2 $null 2 '2-1'; Assert-Equal 'left again' 'none' (Get-Gate)
+    Step @{ Map = 'GG b'; X = $null; Y = $null } 2; Assert-Equal 'map without coordinates' 'GG b ' "$($v.map) $($v.position)"
     $s = New-State; $v = $s.Values; Gate $null $null $null 2; Gate 'Alpha' 40 'completed'
     Assert-Equal 'completed before the program started' 'completed Alpha 40 ' "$(Get-Gate) $($v.last_gate_completed.time)"
 
@@ -302,6 +313,9 @@ if ('reader' -in $Only) {
         $g.Dispose(); $shot
     }
     function Get-Gate($Picture) { $m = $Picture.GateMessage; if ($m) { "$($m.Gate) $($m.Wave) $($m.After)".Trim() } }
+    $r = Read-Shot @(, @('minimap-gate-beta.png', 900, 300))
+    Assert-Equal 'map of a gate' "GG $([char]0x3B2)" $r.Map
+    Assert-Equal 'names of gates' "GG $([char]0x3B1)|GG $([char]0x3B3)|GG $([char]0x3B2)|GG K|2-8" "$(Get-MapName 'GG a')|$(Get-MapName 'GG Y')|$(Get-MapName "GG $([char]0xDF)")|$(Get-MapName 'GG K')|$(Get-MapName '2-8')"
     $reward = 'Du hast 4 Uridium erhalten.'
     $shot = New-TextShot @("Map Alpha $([char]0x2014) Welle 8", $reward, "Map Alpha $([char]0x2014) Welle 9", $reward) $true; $r = Read-Picture $shot; $shot.Dispose()
     Assert-Equal 'gate wave in the log' 'Alpha 9' (Get-Gate $r)
@@ -323,6 +337,18 @@ if ('reader' -in $Only) {
     $g = [Drawing.Graphics]::FromImage($shot); $p = [Drawing.Image]::FromFile("$PSScriptRoot\pictures\ship-full.png"); $g.DrawImage($p, [Drawing.Rectangle]::new(300, 300, $p.Width, $p.Height)); $p.Dispose(); $g.Dispose()
     $r = Read-Picture $shot; $shot.Dispose()
     Assert-Equal 'message at the top' 'False Gemini|2-4|Red Comets|Alpha Wolves' "$($r.Log) $(Get-Text $r)"
+
+    # unusual clan names are recognised as separate lines
+    $a = [char]0xC4
+    foreach ($name in "1453*  n $a n. Nova.n${a}n  ***  1453", "1453   ~n~$a~n.~Nova.n${a}n~      ***      1453") {
+        $shot = New-TextShot @('Du hast 32 Uridium erhalten.', "$name hat", 'die Kampfstation Draco von Red Comets auf', "der Karte 1-6 MMO $lost", 'Der Kampf geht weiter.') $true
+        $r = Read-Picture $shot; $shot.Dispose()
+        Assert-Equal "unusual clan name $name" '1 Draco 1-6 Red Comets True' "$(@($r.StationMessages).Count) $($r.StationMessages[0].Station) $($r.StationMessages[0].Map) $($r.StationMessages[0].Owner) $($r.StationMessages[0].Attacker -match '^1453.*1453$')"
+    }
+    $m = [regex]::Match("Du hast 32 Uridium erhalten.`nhat die Kampfstation Draco von Red Comets auf der Karte 1-6 MMO $lost", $texts.stationDestroyed)
+    $shot = New-TextShot @("Alpha Wolves hat die Kampfstation Gemini von", "Red Comets auf der Karte 2- 4 EIC $lost") $true; $r = Read-Picture $shot; $shot.Dispose()
+    Assert-Equal 'space in the map' 'Gemini|2-4|Red Comets|Alpha Wolves' (Get-Text $r)
+    Assert-Equal 'attacker not readable' 'Draco False' "$($m.Groups['station'].Value) $($m.Groups['attacker'].Success)"
 
     # in the font of the messages at the top, "e" is often read as "c"
     $line = "Alpha Wolves hat die Kampfstation Gemini von Red Comets auf der Karte 2-4 EIC $lost"
