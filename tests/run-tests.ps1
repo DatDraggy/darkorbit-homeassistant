@@ -14,22 +14,22 @@ if ('state' -in $Only) {
     $script:print = 0
     function New-Picture([hashtable]$With) {
         $script:print++
-        $p = @{ Hud = $true; Destroyed = $false; DestroyedBy = $null; Disconnected = $false; Map = '2-8'; X = 10; Y = 20; Hp = 100; Shield = 0; Cargo = 0; Speed = 513; Config = 1
+        $p = @{ Hud = $true; Destroyed = $false; DestroyedBy = $null; Disconnected = $false; Map = '2-8'; X = 10; Y = 20; Hp = 100; Shield = 0; Nanohull = 13; Cargo = 0; Speed = 513; Config = 1
             Experience = $null; Level = $null; Honor = $null; Credits = $null; Uridium = $null; Booty_Keys = $null; Fingerprint = $print
-            Station = 'none'; Omega = 'active'; Log = $true; StationMessages = $null; Hotbar = $null; BotCheck = $null; BotCheckInLog = $false }
+            Station = 'none'; Omega = 'active'; Log = $true; StationMessages = $null; GateMessage = $null; Hotbar = $null; BotCheck = $null; BotCheckInLog = $false }
         foreach ($k in $With.Keys) { $p[$k] = $With[$k] }
         [pscustomobject]$p
     }
     $script:clock = [datetime]'2026-01-01 12:00:00'
     function Step([hashtable]$With = @{}, [int]$Times = 1, [int]$Seconds = 2) { for ($i = 0; $i -lt $Times; $i++) { $script:clock = $clock.AddSeconds($Seconds); Update-State $s (New-Picture $With) $clock } }
-    $nothing = @{ Hud = $false; Map = $null; Hp = $null; Shield = $null; Cargo = $null; Speed = $null; Config = $null }
+    $nothing = @{ Hud = $false; Map = $null; Hp = $null; Shield = $null; Nanohull = $null; Cargo = $null; Speed = $null; Config = $null }
 
     $s = New-State; $v = $s.Values
     Assert-Equal 'start' 'closed' $v.game_status
     Step $nothing
     Assert-Equal 'login' 'loading' $v.game_status
     Step
-    Assert-Equal 'playing' 'playing active 100 0 513 1' "$($v.game_status) $($v.ship_status) $($v.hp) $($v.shield) $($v.speed) $($v.config)"
+    Assert-Equal 'playing' 'playing active 100 0 13 513 1' "$($v.game_status) $($v.ship_status) $($v.hp) $($v.shield) $($v.nanohull) $($v.speed) $($v.config)"
     Assert-Equal 'map after one reading' '' $v.map
     Step
     Assert-Equal 'map after two readings' '2-8 10/20' "$($v.map) $($v.position)"
@@ -141,6 +141,37 @@ if ('state' -in $Only) {
 
     # bot check
     $s = New-State; $v = $s.Values
+    function Gate($Name, $Wave, $After, [int]$Times = 1, $Map = 'GG a') { $m = if ($Name -or $After) { [pscustomobject]@{ Gate = $Name; Wave = $Wave; After = $After } }; Step @{ Map = $Map; GateMessage = $m } $Times }
+    function Get-Gate { "$($v.gate_status) $($v.gate) $($v.gate_wave)".Trim() }
+    Gate 'Alpha' 40 'completed' 3 '2-1'
+    Assert-Equal 'old messages outside of a gate' 'none' (Get-Gate)
+    Gate $null $null $null 2
+    Assert-Equal 'in a gate, wave unknown' 'active' (Get-Gate)
+    Gate 'Alpha' 1; Assert-Equal 'first wave' 'active Alpha 1' (Get-Gate)
+    Gate 'Alpha' 2; Gate 'Alpha' 1 $null 3
+    Assert-Equal 'older line does not turn back' 'active Alpha 2' (Get-Gate)
+    Gate 'Alpha' 38; Assert-Equal 'single misread wave' 'active Alpha 2' (Get-Gate)
+    Gate 'Alpha' 3 'cleared'; Assert-Equal 'stage cleared' 'cleared Alpha 3' (Get-Gate)
+    Gate 'Alpha' 4; Gate $null $null 'cleared'
+    Assert-Equal 'old cleared line without its wave' 'active Alpha 4' (Get-Gate)
+    Gate 'Alpha' 8 $null 2; Gate 'Alpha' 5 $null 2
+    Assert-Equal 'corrects a wrong wave' 'active Alpha 5' (Get-Gate)
+    Gate 'Alpha' 5 $null 2 '2-1'; Assert-Equal 'left the gate' 'none' (Get-Gate)
+    Gate $null $null $null 2; Assert-Equal 'back after a death' 'active Alpha 5' (Get-Gate)
+    Gate $null $null $null 2 'GG B'; Assert-Equal 'another gate' 'active' (Get-Gate)
+    Gate 'Alpha' 6; Gate 'Alpha' 6 'completed' 2
+    Assert-Equal 'completed' 'completed Alpha 6 Alpha 6' "$(Get-Gate) $($v.last_gate_completed.gate) $($v.last_gate_completed.waves)"
+    $time = $v.last_gate_completed.time
+    Gate 'Alpha' 6 'completed' 2 '2-1'; Gate 'Alpha' 6 'completed' 3
+    Assert-Equal 'next run, old lines still in the log' "active $time" "$(Get-Gate) $($v.last_gate_completed.time)"
+    Gate 'Alpha' 1 $null 2; Assert-Equal 'next run starts' 'active Alpha 1' (Get-Gate)
+    Gate 'Alpha' 2; Gate 'Alpha' 2 $null 2 '2-1'; Gate 'Alpha' 2 'completed' 2
+    Assert-Equal 'completed after a death in the last wave' 'completed Alpha 2 2' "$(Get-Gate) $($v.last_gate_completed.waves)"
+    Step $nothing 15; Assert-Equal 'loading' '' (Get-Gate)
+    $s = New-State; $v = $s.Values; Gate $null $null $null 2; Gate 'Alpha' 40 'completed'
+    Assert-Equal 'completed before the program started' 'completed Alpha 40 ' "$(Get-Gate) $($v.last_gate_completed.time)"
+
+    $s = New-State; $v = $s.Values
     Step
     Assert-Equal 'bot check not looked for yet' '' $v.bot_check
     Step @{ BotCheck = $false }
@@ -192,7 +223,18 @@ if ('reader' -in $Only) {
         Assert-Equal "ship at $at" '100 0 0 513 1' "$($r.Hp) $($r.Shield) $($r.Cargo) $($r.Speed) $($r.Config)"
     }
     $r = Read-Shot @(, @('ship-damaged.png', 300, 100))
-    Assert-Equal 'damaged ship' '13 0 0' "$($r.Hp) $($r.Shield) $($r.Cargo)"
+    Assert-Equal 'damaged ship' '13 0 0 0' "$($r.Hp) $($r.Shield) $($r.Nanohull) $($r.Cargo)"
+    foreach ($at in @(300, 100), @(1203, 611)) {
+        $r = Read-Shot @(, @('ship-shield.png', $at[0], $at[1]))
+        Assert-Equal "shield and nanohull at $at" '100 100 13 0 513 2' "$($r.Hp) $($r.Shield) $($r.Nanohull) $($r.Cargo) $($r.Speed) $($r.Config)"
+    }
+    # the rows are told apart by their icons: each one painted over in turn
+    foreach ($row in @('shield', 147, '100 100 13'), @('nanohull', 166, '100 100 ')) {
+        $shot = New-Shot @(, @('ship-shield.png', 300, 100)); $g = [Drawing.Graphics]::FromImage($shot)
+        $brush = New-Object Drawing.SolidBrush ($shot.GetPixel(310, 190)); $g.FillRectangle($brush, 317, $row[1], 20, 19); $brush.Dispose(); $g.Dispose()
+        $script:iconPlaces = @{}; $r = Read-Picture $shot; $shot.Dispose()
+        Assert-Equal "$($row[0]) icon hidden" $row[2] "$($r.Hp) $($r.Shield) $($r.Nanohull)"
+    }
     $r = Read-Shot @(, @('ship-cargo-full.png', 40, 700))
     Assert-Equal 'cargo full' '100 0 100' "$($r.Hp) $($r.Shield) $($r.Cargo)"
     $r = Read-Shot @(@('ship-full.png', 300, 100), @('minimap.png', 900, 300))
@@ -259,6 +301,20 @@ if ('reader' -in $Only) {
         for ($i = 0; $i -lt $Lines.Count; $i++) { $x = if ($InLog) { 705 } else { 960 - $g.MeasureString($Lines[$i], $font).Width / 2 }; $g.DrawString($Lines[$i], $font, [Drawing.Brushes]::White, $x, $(if ($InLog) { 535 + 24 * $i } else { 2 + 20 * $i })) }
         $g.Dispose(); $shot
     }
+    function Get-Gate($Picture) { $m = $Picture.GateMessage; if ($m) { "$($m.Gate) $($m.Wave) $($m.After)".Trim() } }
+    $reward = 'Du hast 4 Uridium erhalten.'
+    $shot = New-TextShot @("Map Alpha $([char]0x2014) Welle 8", $reward, "Map Alpha $([char]0x2014) Welle 9", $reward) $true; $r = Read-Picture $shot; $shot.Dispose()
+    Assert-Equal 'gate wave in the log' 'Alpha 9' (Get-Gate $r)
+    $shot = New-TextShot @("Map Beta $([char]0x2014) Welle 12", $reward, 'Karte neutralisiert. Es ist nicht sicher,') $true; $r = Read-Picture $shot; $shot.Dispose()
+    Assert-Equal 'gate stage cleared' 'Beta 12 cleared' (Get-Gate $r)
+    $shot = New-TextShot @("Map Alpha $([char]0x2014) Welle 40", $reward, 'Galaxy Gate Alpha geschafft.') $true; $r = Read-Picture $shot; $shot.Dispose()
+    Assert-Equal 'gate completed' 'Alpha 40 completed' (Get-Gate $r)
+    $shot = New-TextShot @("Map Alpha $([char]0x2014) Welle 9", $reward, "Map Alpha $([char]0x2014) Welle 8") $false
+    $g = [Drawing.Graphics]::FromImage($shot); $p = [Drawing.Image]::FromFile("$PSScriptRoot\pictures\ship-full.png"); $g.DrawImage($p, [Drawing.Rectangle]::new(300, 300, $p.Width, $p.Height)); $p.Dispose(); $g.Dispose()
+    $r = Read-Picture $shot; $shot.Dispose()
+    Assert-Equal 'gate wave at the top, newest first' 'Alpha 9' (Get-Gate $r)
+    Assert-Equal 'misread gate message' 'Beta 7 cleared' (Get-Gate @{ GateMessage = Get-GateMessage "Map Bcta Wcllc 7`nKartc ncutralisicrt. Es ist" $false })
+    Assert-Equal 'no gate message' '' "$(Get-Gate @{ GateMessage = Get-GateMessage $reward $false })"
     function Get-Text($Picture) { @($Picture.StationMessages | ForEach-Object { "$($_.Station -replace ' ')|$($_.Map)|$($_.Owner)|$($_.Attacker)" }) -join ' + ' }
     $shot = New-TextShot @($between, 'Alpha Wolves hat die Kampfstation Gemini von', "Red Comets auf der Karte 2-4 EIC $lost", 'Du hast 128 Uridium erhalten.', "Alpha Wolves hat die Kampfstation Indus von", "Night Owls auf der Karte 3-BL $lost") $true
     $r = Read-Picture $shot; $shot.Dispose()
@@ -357,9 +413,12 @@ if ('mqtt' -in $Only) {
             Assert-Equal 'state is JSON' $true ([bool]($seen[2].payload | ConvertFrom-Json).game_status)
             Assert-Equal 'goodbye' 'offline disconnect' "$($seen[-2].payload) $($seen[-1].event)"
 
-            $run = Invoke-Run 'drop' $password 24 @('--drop-after', '3') @('-StopAfterSeconds', '24')
-            Assert-Equal 'connects again after a lost connection' 2 @($run.Seen | Where-Object event -eq 'connect').Count
-            Assert-Equal 'discovery sent again' 2 @($run.Seen | Where-Object topic -like '*/config').Count
+            $run = Invoke-Run 'drop' $password 32 @('--drop-after', '3') @('-StopAfterSeconds', '32')
+            # With the game running, new items in the hotbar can add another discovery message at any time: what counts is the one right after connecting again
+            $events = @($run.Seen | ForEach-Object { if ($_.event -eq 'connect') { 'connect' } elseif ($_.topic) { ($_.topic -split '/')[-1] } })
+            $again = if ($events.Count) { [array]::IndexOf($events, 'connect', 1) } else { -1 }
+            Assert-Equal 'connects again after a lost connection' $true ($again -gt 0)
+            Assert-Equal 'discovery sent again' 'config' $(if ($again -gt 0) { $events[$again + 1] })
 
             # status file without a broker, which is configured while the program runs
             [IO.File]::WriteAllText("$temp\later.json", '{ "deviceId": "test_later" }')

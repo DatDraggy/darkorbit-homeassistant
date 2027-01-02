@@ -1,6 +1,6 @@
 # DarkOrbit for Home Assistant
 
-Reads the DarkOrbit game window by text recognition and keeps Home Assistant entities up to date through MQTT: game and ship status, HP, shield, uridium, credits, ammo, clan stations and more.
+Reads the DarkOrbit game window by text recognition and keeps Home Assistant entities up to date through MQTT: game and ship status, HP, shield, nanohull, uridium, credits, ammo, clan stations and more.
 
 It only looks at the picture of the window. It sends no input to the game and does not touch its memory, network traffic or files.
 
@@ -74,19 +74,22 @@ All entities belong to one device, "DarkOrbit".
 |---|---|
 | Game status | `closed`, `minimized`, `loading`, `playing`, `frozen` (picture unchanged for a minute), `disconnected` |
 | Ship status | `active`, `destroyed` |
-| HP, Shield, Cargo | percent |
+| HP, Shield, Nanohull, Cargo | percent; the shield is 0 if the ship has none |
 | Speed, Configuration, Map | as shown in the game |
 | Position | map coordinates; disabled by default because it changes constantly |
 | Omega | `active` while the game shows "Auto-Operating", otherwise `inactive` |
 | Bot check | `active` while the game asks you to prove that you are not a bot, otherwise `none`, see [below](#bot-check) |
 | Last bot check | time |
 | Clan station | station on the current map: `none`, `free`, `enemy`, `friendly`, `other`, see [below](#clan-stations) |
+| Gate status | `none` outside of a Galaxy Gate, `active`, `cleared` (stage cleared, waiting for the jump), `completed`, see [below](#galaxy-gates) |
+| Gate, Gate wave | name and current wave, e.g. `Alpha` and `8` |
+| Last gate completed | name; attributes `gate`, `waves`, `time` |
 | Last clan station destroyed | name and map; attributes `station`, `map`, `owner`, `attacker`, `time` |
 | Uridium, Credits, Honor, Experience, Level, Booty keys | as shown in the user window |
 | One entity per item in the hotbar, e.g. `LCB-10` | count, see [below](#ammo-in-the-hotbar) |
 | Deaths, Last destroyed, Last destroyed by | counted by this program |
 
-The game shows HP, shield and cargo as bars, not numbers, so these are percentages, accurate to about 2 points.
+The game shows HP, shield, nanohull and cargo as bars, not numbers, so these are percentages, accurate to about 2 points.
 
 If the PC is off or the program is not running, the entities are `unavailable`. While the game is closed, the account values keep their last reading.
 
@@ -116,6 +119,14 @@ It asks for each unknown slot and saves the names in `ammo.json`. The running pr
 The status comes from the colour of the station's symbol on the minimap: dark grey is `free`, red is `enemy`, white with light amber dots is `friendly` (as are green and blue, which have not been seen in the game so far), anything else `other`. The symbol has to be in the visible part of the minimap, so zooming in can hide it.
 
 Destroyed stations are taken from the game's messages, on any map. They are read from the *Log* window if it is open, otherwise from the messages at the top of the picture. Those are visible for a little more than 3 seconds and checked in every picture, every 2 seconds, while the log is closed. Messages that were already in the log when the program started are ignored, because their time is unknown. The names are recognised text and can contain small errors.
+
+### Galaxy Gates
+
+The gate and its wave come from the game's messages ("Map Alpha — Welle 8", "Karte neutralisiert", "Galaxy Gate Alpha geschafft"). In a gate they are read in every picture, every 2 seconds, from the *Log* window or, if it is closed, from the top of the picture. Keep the log window open in gates: with many kills the messages at the top can be gone too quickly.
+
+- After a death the wave is kept until you are back in the same gate.
+- If the program starts in the middle of a wave whose message is no longer visible, the status is `active` and the wave unknown until the next one.
+- Only Alpha has been tested in the game. Other gates should work if their messages have the same form.
 
 ## Window detection
 

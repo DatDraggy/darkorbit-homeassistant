@@ -20,6 +20,7 @@ function Get-Discovery($Config, $Ammo = @{}, [string[]]$Removed = @()) {
         ship_status = 'Ship status', 'mdi:rocket-launch', @{ device_class = 'enum'; options = @('active', 'destroyed') }
         hp = 'HP', 'mdi:heart', $percent
         shield = 'Shield', 'mdi:shield', $percent
+        nanohull = 'Nanohull', 'mdi:shield-plus', $percent
         cargo = 'Cargo', 'mdi:package-variant', $percent
         speed = 'Speed', 'mdi:speedometer', @{ state_class = 'measurement' }
         config = 'Configuration', 'mdi:cog', @{}
@@ -29,6 +30,13 @@ function Get-Discovery($Config, $Ammo = @{}, [string[]]$Removed = @()) {
         clan_station = 'Clan station', 'mdi:space-station', @{ device_class = 'enum'; options = @('none', 'free', 'enemy', 'friendly', 'other') }
         bot_check = 'Bot check', 'mdi:shield-alert', @{ device_class = 'enum'; options = @('none', 'active') }
         last_bot_check = 'Last bot check', 'mdi:clock-alert', @{ device_class = 'timestamp' }
+        gate_status = 'Gate status', 'mdi:orbit', @{ device_class = 'enum'; options = @('none', 'active', 'cleared', 'completed') }
+        gate = 'Gate', 'mdi:orbit-variant', @{}
+        gate_wave = 'Gate wave', 'mdi:waves', @{}
+        last_gate_completed = 'Last gate completed', 'mdi:flag-checkered', @{
+            value_template = '{% set g = value_json.last_gate_completed %}{{ g.gate if g else none }}'
+            json_attributes_topic = $topics.State; json_attributes_template = '{{ (value_json.last_gate_completed or {}) | tojson }}'
+        }
         uridium = 'Uridium', 'mdi:diamond-stone', $count
         credits = 'Credits', 'mdi:cash', $count
         honor = 'Honor', 'mdi:medal', $count

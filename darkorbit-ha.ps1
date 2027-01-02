@@ -144,18 +144,20 @@ try {
 
 # Account and death counter survive a restart
 $state = New-State; $published = @()
-$kept = 'experience', 'level', 'honor', 'credits', 'uridium', 'booty_keys', 'deaths', 'last_destroyed', 'last_destroyed_by', 'last_station_destroyed', 'last_bot_check'
+$kept = 'experience', 'level', 'honor', 'credits', 'uridium', 'booty_keys', 'deaths', 'last_destroyed', 'last_destroyed_by', 'last_station_destroyed', 'last_gate_completed', 'last_bot_check'
 if (Test-Path $savePath) {
     try {
         $saved = [IO.File]::ReadAllText($savePath) | ConvertFrom-Json
         foreach ($name in $kept) { if ($null -ne $saved.$name) { $state.Values[$name] = $saved.$name } }
         foreach ($item in $saved.ammo_names.PSObject.Properties) { $state.AmmoNames[$item.Name] = $item.Value; $state.Values.ammo[$item.Name] = $saved.ammo.($item.Name) }
         $published = @($saved.published)
+        if ($saved.gate_run) { $state.Gate = @{ Name = $saved.gate_run.Name; Wave = $saved.gate_run.Wave; Status = $saved.gate_run.Status; Map = $saved.gate_run.Map; Left = $true; Past = @() } }
     } catch { Write-Note "last-values.json is not readable: $_" }
 }
 function Save-Values {
     $save = [ordered]@{}; foreach ($name in $kept) { $save[$name] = $state.Values[$name] }
     $save.ammo = $state.Values.ammo; $save.ammo_names = $state.AmmoNames; $save.published = $published
+    if ($state.Gate) { $save.gate_run = [ordered]@{ Name = $state.Gate.Name; Wave = $state.Gate.Wave; Status = $state.Gate.Status; Map = $state.Gate.Map } }
     $json = $save | ConvertTo-Json -Depth 5
     if ($json -ne $script:savedJson) { try { [IO.File]::WriteAllText($savePath, $json); $script:savedJson = $json } catch { Write-Note "Saving failed: $_" } }
 }
@@ -185,8 +187,9 @@ try {
                 if ($shot -eq 'closed' -and $state.Values.game_status -ne 'closed') { Save-Values }
                 Set-NoPicture $state $shot
             } else {
-                # Account, log and hotbar change less often, every third picture is enough
-                Update-State $state (Read-Picture $shot $now ($cycle % 3 -eq 0) ($cycle % 3 -eq 1) ($cycle % 3 -eq 2) $(if ($cycle % 3 -eq 2) { 1 + [Math]::Floor($cycle / 3) % 2 } else { 0 })) $now
+                # Account, log and hotbar change less often, every third picture is enough. In a gate the log moves too fast for that
+                $inGate = $state.Values.gate_status -in 'active', 'cleared', 'completed'
+                Update-State $state (Read-Picture $shot $now ($cycle % 3 -eq 0) ($inGate -or $cycle % 3 -eq 1) ($cycle % 3 -eq 2) $(if ($cycle % 3 -eq 2) { 1 + [Math]::Floor($cycle / 3) % 2 } else { 0 })) $now
                 $cycle++
             }
         } catch { Write-Note "Reading failed: $_" }

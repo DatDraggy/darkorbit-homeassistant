@@ -1,25 +1,26 @@
 # Turns single readings into a stable state. Pure logic without screen or network, so the tests can play sequences.
 $accountNames = 'Experience', 'Level', 'Honor', 'Credits', 'Uridium', 'Booty_Keys'
-$shipNames = 'Hp', 'Shield', 'Cargo', 'Speed', 'Config'
+$shipNames = 'Hp', 'Shield', 'Nanohull', 'Cargo', 'Speed', 'Config'
 
 function New-State {
     @{
         Values = [ordered]@{
             game_status = 'closed'; ship_status = $null; map = $null; position = $null; clan_station = $null; omega = $null
-            hp = $null; shield = $null; cargo = $null; speed = $null; config = $null
+            hp = $null; shield = $null; nanohull = $null; cargo = $null; speed = $null; config = $null
             experience = $null; level = $null; honor = $null; credits = $null; uridium = $null; booty_keys = $null
             deaths = 0; last_destroyed = $null; last_destroyed_by = $null
             last_station_destroyed = $null
+            gate_status = $null; gate = $null; gate_wave = $null; last_gate_completed = $null
             bot_check = $null; last_bot_check = $null
             ammo = [ordered]@{}; hotbar = $null
         }
         AmmoNames = [ordered]@{}; AmmoSeen = @{}
         Seen = @{}; Candidate = @{}; Known = $false; DeadCount = 0; AliveCount = 0; LostCount = 0; HudAt = $null; Fingerprint = 0; MovedAt = $null
-        NoStation = 0; StationSeen = @{}; LogAt = $null; BotCheckAt = $null; BotCheckLogAt = $null
+        NoStation = 0; StationSeen = @{}; LogAt = $null; Gate = $null; GateClearedAt = $null; BotCheckAt = $null; BotCheckLogAt = $null
     }
 }
 
-function Clear-Ship($State) { foreach ($name in 'ship_status', 'map', 'position', 'clan_station', 'omega', 'bot_check', 'hp', 'shield', 'cargo', 'speed', 'config') { $State.Values[$name] = $null }; $State.Candidate.Remove('map'); $State.Candidate.Remove('clan_station') }
+function Clear-Ship($State) { foreach ($name in 'ship_status', 'map', 'position', 'clan_station', 'omega', 'bot_check', 'gate_status', 'gate', 'gate_wave', 'hp', 'shield', 'nanohull', 'cargo', 'speed', 'config') { $State.Values[$name] = $null }; $State.Candidate.Remove('map'); $State.Candidate.Remove('clan_station') }
 
 # closed, minimized or loading: nothing to read. The account keeps its last values.
 function Set-NoPicture($State, [string]$Status) {
@@ -71,6 +72,47 @@ function Update-StationMessages($State, $Picture, [datetime]$Now) {
     }
 }
 
+# Gate mode. $State.Gate = the last run; it is kept outside of the gate, because after a death it goes on at the same wave.
+# Past = waves already announced in this run: their lines stay in the log and must not turn the wave back.
+function Update-Gate($State, $Picture, [datetime]$Now) {
+    $v = $State.Values; $run = $State.Gate
+    if (-not $v.map) { return }
+    if ($v.map -match '^\d-\w') {
+        if ($run) { $run.Left = $true }
+        $v.gate_status = 'none'; $v.gate = $v.gate_wave = $null
+        return
+    }
+    $m = $Picture.GateMessage
+    if ($m) {
+        $recent = $State.GateClearedAt -and ($Now - $State.GateClearedAt).TotalSeconds -lt 30
+        if ($m.After -eq 'cleared') { $State.GateClearedAt = $Now }
+        $known = [bool]$run
+        $current = $run -and $run.Name -eq $m.Gate -and $run.Wave -eq $m.Wave
+        if ($current -and -not $run.Left) { $run.Map = $v.map }          # the name of the map can follow a little later
+        if ($m.Wave -and -not $current) {
+            $same = $run -and $run.Name -eq $m.Gate
+            if (-not ($same -and -not $run.Left -and $m.Wave -in $run.Past)) {
+                # the next wave counts at once, anything unexpected after two equal readings
+                $key = "$($m.Gate) $($m.Wave)"
+                if (-not $run -or ($same -and $m.Wave -gt $run.Wave -and $m.Wave -le $run.Wave + 2) -or $State.Candidate['gate'] -eq $key) {
+                    $past = if ($same -and -not $run.Left) { @($run.Past) + $m.Wave } else { @($m.Wave) }
+                    $run = $State.Gate = @{ Name = $m.Gate; Wave = $m.Wave; Status = 'active'; Map = $v.map; Left = $false; Past = $past }
+                    $State.Candidate.Remove('gate'); $current = $true
+                } else { $State.Candidate['gate'] = $key }
+            }
+        }
+        if ($run -and $run.Status -ne 'completed') {
+            if ($m.After -eq 'cleared' -and ($current -or (-not $m.Wave -and -not $recent))) { $run.Status = 'cleared' }
+            if ($m.After -eq 'completed' -and ($current -or (-not $m.Wave -and $run.Name -eq $m.Gate))) {
+                $run.Status = 'completed'; $run.Left = $false
+                if ($known) { $v.last_gate_completed = [ordered]@{ gate = $run.Name; waves = $run.Wave; time = $Now.ToString('yyyy-MM-ddTHH:mm:sszzz') } }
+            }
+        }
+    }
+    if ($run -and $run.Map -eq $v.map -and -not ($run.Left -and $run.Status -eq 'completed')) { $v.gate_status = $run.Status; $v.gate = $run.Name; $v.gate_wave = $run.Wave }
+    else { $v.gate_status = if ($v.map -match '^GG\b') { 'active' } else { 'none' }; $v.gate = $v.gate_wave = $null }        # wave not known yet
+}
+
 # ammo = last known count of every item, hotbar = what is visible now, in the order of the slots
 function Update-Ammo($State, $Picture, [datetime]$Now) {
     if (-not $Picture.Hotbar) { return }
@@ -108,7 +150,7 @@ function Update-State($State, $Picture, [datetime]$Now) {
     if ($Picture.Destroyed) {
         $State.DeadCount++; $State.AliveCount = 0; $State.HudAt = $Now
         if ($State.DeadCount -ge 2 -and $v.ship_status -ne 'destroyed') {
-            $v.game_status = 'playing'; $v.ship_status = 'destroyed'; $v.hp = 0; $v.shield = 0; $v.omega = $null
+            $v.game_status = 'playing'; $v.ship_status = 'destroyed'; $v.hp = 0; $v.shield = 0; $v.nanohull = 0; $v.omega = $null
             # already destroyed when the program started: probably counted before a restart
             if ($State.Known) {
                 $v.deaths++
@@ -150,6 +192,7 @@ function Update-State($State, $Picture, [datetime]$Now) {
         $State.NoStation = if ($Picture.Station -eq 'none') { $State.NoStation + 1 } else { 0 }
         if ($State.NoStation -eq 0 -or $State.NoStation -ge 5) { Set-Checked $State 'clan_station' $Picture.Station ($v.clan_station -eq $Picture.Station) }
     } elseif ($State.Seen.station -and ($Now - $State.Seen.station).TotalSeconds -ge 30) { $v.clan_station = $null }
+    Update-Gate $State $Picture $Now
     if ($Picture.Omega) { $State.Seen.omega = $Now; Set-Checked $State 'omega' $Picture.Omega ($v.omega -eq $Picture.Omega) }
     elseif ($State.Seen.omega -and ($Now - $State.Seen.omega).TotalSeconds -ge 30) { $v.omega = $null }
     foreach ($name in $shipNames) {

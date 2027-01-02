@@ -123,6 +123,23 @@ function Read-StationMessages([Drawing.Bitmap]$Shot, $Log) {
     $found
 }
 
+# Galaxy Gates announce every wave, a cleared stage and the end. Result: the latest wave in the text and what came after it.
+$gateNames = 'Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon', 'Zeta', 'Kappa', 'Lambda', 'Kronos', 'Hades', 'Kuiper'
+function Get-GateName([string]$Text) {
+    foreach ($name in $gateNames) { if (($Text -replace 'c', 'e' -replace '\s') -eq $name) { return $name } }       # e is easily read as c
+    $Text
+}
+function Get-GateMessage([string]$Text, [bool]$NewestFirst) {
+    $lines = @($Text -split '\n'); if ($NewestFirst) { [array]::Reverse($lines) }
+    $found = $null
+    foreach ($line in $lines) {
+        if ($line -match $texts.gateWave) { $found = [pscustomobject]@{ Gate = Get-GateName $Matches.gate; Wave = [int]$Matches.wave; After = $null } }
+        elseif ($line -match $texts.gateCompleted) { $name = Get-GateName $Matches.gate; if (-not $found) { $found = [pscustomobject]@{ Gate = $name; Wave = $null; After = $null } }; $found.After = 'completed' }
+        elseif ($line -match $texts.gateCleared) { if (-not $found) { $found = [pscustomobject]@{ Gate = $null; Wave = $null; After = $null } }; $found.After = 'cleared' }
+    }
+    $found
+}
+
 # The bot check asks for red boxes to be collected. Its text can be over any background, so two parts of it are enough.
 function Test-BotCheck([string]$Text) { @($texts.botCheck | Where-Object { $Text -match $_ }).Count -ge 2 }
 # $Ways: 1 = middle of the picture, enlarged and only bright text, 2 = everything as it is. Each finds some the other misses.
@@ -189,9 +206,9 @@ function Save-Crops([Drawing.Bitmap]$Shot, $Windows, [string]$Folder) {
 function Read-Picture([Drawing.Bitmap]$Shot, [datetime]$Now = (Get-Date), [bool]$Account = $true, [bool]$Messages = $true, [bool]$Hotbar = $true, [int]$BotCheck = 3, [string]$CropFolder) {
     $v = [ordered]@{
         Hud = $false; Destroyed = $false; DestroyedBy = $null; Disconnected = $false; Map = $null; X = $null; Y = $null
-        Hp = $null; Shield = $null; Cargo = $null; Speed = $null; Config = $null
+        Hp = $null; Shield = $null; Nanohull = $null; Cargo = $null; Speed = $null; Config = $null
         Experience = $null; Level = $null; Honor = $null; Credits = $null; Uridium = $null; Booty_Keys = $null
-        Station = $null; Omega = $null; Log = $false; StationMessages = $null; Hotbar = $null       # $null = not looked for
+        Station = $null; Omega = $null; Log = $false; StationMessages = $null; GateMessage = $null; Hotbar = $null       # $null = not looked for
         BotCheck = $null; BotCheckInLog = $false
         Fingerprint = [DoScreen]::Fingerprint($Shot)
     }
@@ -216,6 +233,7 @@ function Read-Picture([Drawing.Bitmap]$Shot, [datetime]$Now = (Get-Date), [bool]
         # the log keeps messages for a while, those at the top disappear after a few seconds
         if ($hud -and ($Messages -or -not $log)) {
             $v.StationMessages = @(Read-StationMessages $Shot $log)
+            $v.GateMessage = Get-GateMessage $messageText (-not $log)
             if (Test-BotCheck $messageText) { if ($log) { $v.BotCheckInLog = $true } else { $v.BotCheck = $true } }
         }
         if ($BotCheck -and -not $v.BotCheck) { $v.BotCheck = Read-BotCheck $Shot $log $BotCheck }
@@ -230,7 +248,7 @@ function Read-Picture([Drawing.Bitmap]$Shot, [datetime]$Now = (Get-Date), [bool]
             $icons = $iconPlaces[$window.Name] = [DoWindows]::FindIcons($window, $iconPlaces[$window.Name])
             foreach ($name in $icons.Keys) {
                 $at = $icons[$name]
-                if ($name -in 'hp', 'shield', 'cargo') {
+                if ($name -in 'hp', 'shield', 'nanohull', 'cargo') {
                     $percent = [DoScreen]::BarPercent($crop, (New-Area ($at.X + 10) ($at.Y - 7) 69 14))
                     if ($percent -ge 0) { $v[$name] = $percent }
                 } else {
@@ -239,6 +257,10 @@ function Read-Picture([Drawing.Bitmap]$Shot, [datetime]$Now = (Get-Date), [bool]
                     foreach ($other in $icons.Values) { if ($other.X -gt $at.X -and $other.X - 9 -lt $end -and [Math]::Abs($other.Y - $at.Y) -lt 10) { $end = $other.X - 9 } }
                     $v[$name] = Read-Number $crop ($at.X + 9) $at.Y ($end - $at.X - 9)
                 }
+            }
+            # the shield is between these two; the game leaves its row out if the ship has none
+            if ($window.Name -eq 'ship' -and -not $icons.ContainsKey('shield') -and $null -ne $v.Hp -and $null -ne $v.Nanohull) {
+                $v.Shield = [Math]::Max(0, [DoScreen]::BarPercent($crop, (New-Area ($icons.hp.X + 10) ([int](($icons.hp.Y + $icons.nanohull.Y) / 2) - 7) 69 14)))
             }
         }
     } finally {
