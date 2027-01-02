@@ -92,9 +92,10 @@ function Update-Gate($State, $Picture, [datetime]$Now) {
         if ($m.Wave -and -not $current) {
             $same = $run -and $run.Name -eq $m.Gate
             if (-not ($same -and -not $run.Left -and $m.Wave -in $run.Past)) {
-                # the next wave counts at once, anything unexpected after two equal readings
+                # the next wave counts at once, and so does the first one after entering: after a death the stage starts again,
+                # and its line can be gone within seconds. Anything unexpected counts after two equal readings
                 $key = "$($m.Gate) $($m.Wave)"
-                if (-not $run -or ($same -and $m.Wave -gt $run.Wave -and $m.Wave -le $run.Wave + 2) -or $State.Candidate['gate'] -eq $key) {
+                if (-not $run -or $run.Left -or ($same -and $m.Wave -gt $run.Wave -and $m.Wave -le $run.Wave + 2) -or $State.Candidate['gate'] -eq $key) {
                     $past = if ($same -and -not $run.Left) { @($run.Past) + $m.Wave } else { @($m.Wave) }
                     $run = $State.Gate = @{ Name = $m.Gate; Wave = $m.Wave; Status = 'active'; Map = $map; Left = $false; Past = $past }
                     $State.Candidate.Remove('gate'); $current = $true

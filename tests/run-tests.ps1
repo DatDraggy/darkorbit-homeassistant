@@ -158,6 +158,8 @@ if ('state' -in $Only) {
     Assert-Equal 'corrects a wrong wave' 'active Alpha 5' (Get-Gate)
     Gate 'Alpha' 5 $null 2 '2-1'; Assert-Equal 'left the gate' 'none' (Get-Gate)
     Gate $null $null $null 2; Assert-Equal 'back after a death' 'active Alpha 5' (Get-Gate)
+    Gate 'Alpha' 4; Assert-Equal 'stage starts again after a death' 'active Alpha 4' (Get-Gate)
+    Gate 'Alpha' 5; Gate $null $null $null 2 '2-1'
     Gate $null $null $null 2 'GG B'; Assert-Equal 'another gate' 'active' (Get-Gate)
     Gate 'Alpha' 6; Gate 'Alpha' 6 'completed' 2
     Assert-Equal 'completed' 'completed Alpha 6 Alpha 6' "$(Get-Gate) $($v.last_gate_completed.gate) $($v.last_gate_completed.waves)"

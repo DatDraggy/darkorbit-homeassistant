@@ -124,7 +124,7 @@ Destroyed stations are taken from the game's messages, on any map. They are read
 
 The gate and its wave come from the game's messages ("Map Alpha — Welle 8", "Karte neutralisiert", "Galaxy Gate Alpha geschafft"). In a gate they are read in every picture, every 2 seconds, from the *Log* window or, if it is closed, from the top of the picture. Keep the log window open in gates: with many kills the messages at the top can be gone too quickly.
 
-- After a death the wave is kept until you are back in the same gate.
+- After a death the last wave is shown again once you are back in the same gate, until the game announces the one it continues with. It starts the stage again, e.g. at wave 21 after a death in wave 22.
 - If the program starts in the middle of a wave whose message is no longer visible, the status is `active` and the wave unknown until the next one.
 - Alpha has been followed through to its end in the game, Gamma for several waves. For Beta, only the map name has been tested there. Other gates should work if their messages have the same form.
 - The map is shown as in the game, e.g. `GG α`. Letters of gates not seen so far may appear as a similar Latin letter.
